@@ -1,0 +1,45 @@
+facebook-scraper
+pandas
+openpyxl
+# 目標貼文網址
+POST_URL = "https://www.facebook.com/share/p/18JtRCr6Wp/"
+
+# 抽獎條件
+KEYWORD = 「顛覆傳統存儲邏輯，看VAST Data如何又快又便宜！」
+DEADLINE = "2026-03-30"
+WINNER_COUNT = 10
+from facebook_scraper import get_posts
+import pandas as pd
+from config import POST_URL
+
+comments = []
+for post in get_posts(post_urls=[POST_URL], options={"comments": True}):
+    for comment in post["comments_full"]:
+        comments.append({
+            "name": comment["commenter_name"],
+            "message": comment["comment_text"],
+            "time": comment["comment_time"]
+        })
+
+df = pd.DataFrame(comments)
+df.to_csv("comments.csv", index=False, encoding="utf-8-sig")
+print("✅ 留言已抓取並儲存到 comments.csv")
+import pandas as pd
+from config import KEYWORD, DEADLINE, WINNER_COUNT
+
+df = pd.read_csv("comments.csv")
+df["time"] = pd.to_datetime(df["time"])
+
+filtered = df[
+    (df["message"].str.contains(KEYWORD, na=False)) &
+    (df["time"] < DEADLINE)
+]
+
+filtered = filtered.drop_duplicates(subset=["name"])
+
+winners = filtered.sample(n=min(WINNER_COUNT, len(filtered)))
+
+winners.to_excel("winners.xlsx", index=False)
+
+print("🎉 中獎名單如下：")
+print(winners[["name","time"]])
